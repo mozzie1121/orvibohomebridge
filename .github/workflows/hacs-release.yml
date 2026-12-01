@@ -69,6 +69,14 @@ jobs:
             const tagPush = context.eventName === 'push';
             const stableTag = `v${stable}`;
             if (tagPush && context.ref !== `refs/tags/${stableTag}`) { core.setFailed(`Tag ${context.ref} does not match manifest version ${stable}`); return; }
+            if (!prerelease) {
+              const stableRef = await github.rest.git.getRef({...context.repo, ref:`tags/${stableTag}`}).catch(error => error.status === 404 ? null : Promise.reject(error));
+              if (stableRef && stableRef.data.object.sha !== context.sha) {
+                core.notice(`Stable tag ${stableTag} already points to ${stableRef.data.object.sha}; skipping publication for ${context.sha}`);
+                core.setOutput('publish', 'false');
+                return;
+              }
+            }
             if (prerelease) {
               const releases = await github.rest.repos.listReleases({...context.repo, per_page:100});
               const stableExists = releases.data.some(release => release.tag_name === stableTag);
