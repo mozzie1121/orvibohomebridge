@@ -127,6 +127,15 @@ class DeviceProfileTests(unittest.TestCase):
             "地暖控制面板",
         )
 
+    def test_s30_wifi_switch_profile(self) -> None:
+        profile = self.module.get_device_profile({"device_type_raw": 29})
+        self.assertEqual(
+            profile.category,
+            self.module.DeviceCategory.SIMPLE_ZIGBEE_LIGHT,
+        )
+        self.assertTrue(profile.hardware_verified)
+        self.assertFalse(profile.registration_only)
+
 
 if __name__ == "__main__":
     unittest.main()
