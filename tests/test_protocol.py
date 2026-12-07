@@ -454,6 +454,26 @@ class ProtocolTests(unittest.TestCase):
         )
         self.assertTrue(protocol.device_to_dict(d6)["state"])
 
+    def test_s30_wifi_switch_infers_switch_and_active_low_state(self) -> None:
+        """deviceType=29 (S30/S30c) 应识别为 switch 平台并按 active-low 解析。"""
+        d_on = protocol.OrviboDevice(
+            uid="s30-on", name="S30", model="04aa419575be4714a853a82be3f22035",
+            device_type="29", sub_device_type="-2", room="", parent_uid="",
+            online=True, value1=0,
+        )
+        d_on_dict = protocol.device_to_dict(d_on)
+        self.assertEqual(d_on_dict["device_type"], "switch")
+        self.assertTrue(d_on_dict["state"])
+
+        d_off = protocol.OrviboDevice(
+            uid="s30-off", name="S30", model="04aa419575be4714a853a82be3f22035",
+            device_type="29", sub_device_type="-2", room="", parent_uid="",
+            online=True, value1=1,
+        )
+        d_off_dict = protocol.device_to_dict(d_off)
+        self.assertEqual(d_off_dict["device_type"], "switch")
+        self.assertFalse(d_off_dict["state"])
+
 
 if __name__ == "__main__":
     unittest.main()

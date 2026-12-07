@@ -106,7 +106,12 @@ class OrviboSwitch(CoordinatorEntity, SwitchEntity):
     @property
     def available(self) -> bool:
         state = self.coordinator.get_device_state(self._device_id)
-        return state.get("online", False) if state else False
+        if state is None:
+            return False
+        # S30/S30c cloud online is unreliable, so any known state counts as available
+        if self._device.get("device_type_raw") == 29:
+            return True
+        return bool(state.get("online", False))
 
     @property
     def device_info(self):
