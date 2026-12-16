@@ -766,6 +766,7 @@ def _infer_ha_device_type(device: OrviboDevice) -> str:
     _DEVICE_TYPE_MAP_INLINE = {
         1: "light", 34: "cover", 35: "cover", 36: "climate", 38: "light",
         43: "switch",  # COCO智能插线板
+        29: "switch",  # S30 / S30c 智能插座
         500: "light", 518: "switch",
         46: "sensor", 52: "clothes_horse",
         25: "sensor", 26: "sensor", 27: "sensor", 56: "sensor",
@@ -822,7 +823,7 @@ def _infer_initial_state(device: OrviboDevice) -> bool:
     v1 = device.value1
     if v1 is None:
         return False
-    if dt in (1, 102, 38, 503, 0, 43):  # 43=COCO插线板 active-low
+    if dt in (1, 102, 38, 503, 0, 43, 29):  # 43=COCO插线板 active-low
         try:
             from .light_values import power_state_from_value1
         except ImportError:  # 测试里会脱离包单独加载 protocol 模块

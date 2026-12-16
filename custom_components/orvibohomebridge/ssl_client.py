@@ -38,7 +38,8 @@ class SSLClient:
         on_status_update: Callable[[str, dict], None],
         on_reconnected: Optional[Callable[[], None]] = None,
         heartbeat_interval: int = 120,
-        retry_interval: int = 5
+        retry_interval: int = 5,
+        is_s30_device: Optional[Callable[[str], bool]] = None,
     ):
         self.hass = hass
         self.ssl_host = ssl_host
@@ -52,6 +53,7 @@ class SSLClient:
         self.on_reconnected = on_reconnected
         self.heartbeat_interval = heartbeat_interval
         self.retry_interval = retry_interval
+        self._is_s30_device = is_s30_device
 
         self.certfile = Path(CLIENT_CERT)
         self.keyfile = Path(CLIENT_KEY)
@@ -297,7 +299,15 @@ class SSLClient:
             device_id = str(data.get("deviceId") or "")
             if data.get("cmd") == CMD_CONTROL and device_id:
                 control_key = f"control:{device_id}"
-                self._pending_requests.register(control_key, replace=True)
+                uid = (
+                    data.get("uid")
+                    if self._is_s30_device is not None
+                    and self._is_s30_device(device_id)
+                    else None
+                )
+                self._pending_requests.register(
+                    control_key, replace=True, uid=uid
+                )
             if key == DEFAULT_KEY.encode("utf-8"):
                 packet_type = bytes([0x70, 0x6b])
                 self.session_id = bytes(ID_UNSET).decode("utf-8")
@@ -311,6 +321,8 @@ class SSLClient:
                 payload=data
             )
             if not self.writer:
+                if control_key is not None:
+                    self._pending_requests.cancel(control_key)
                 _LOGGER.debug("发送失败：SSL 连接未建立，触发重连（本次包丢弃）")
                 await self._reconnect()
                 return False
@@ -320,7 +332,7 @@ class SSLClient:
             return True
         except Exception as e:
             if control_key is not None:
-                self._pending_requests.resolve(control_key, None)
+                self._pending_requests.cancel(control_key)
             _LOGGER.error("发送数据包失败: %s", e)
             if "lost" in str(e) or "close" in str(e):
                 await self._reconnect()
@@ -1171,6 +1183,15 @@ class SSLClient:
         dev_id = data.get("deviceId", "")
         if self._pending_requests.resolve(f"control:{dev_id}", data):
             _LOGGER.debug(f"[控制响应匹配] device={dev_id} 收到控制响应，唤醒等待")
+        elif dev_id is None or (
+            isinstance(dev_id, str) and dev_id.strip() in ("", "0")
+        ):
+            uid = data.get("uid")
+            if isinstance(uid, str) and uid.strip() not in ("", "0"):
+                if self._pending_requests.resolve_control_by_uid(uid, data):
+                    _LOGGER.debug(
+                        f"[控制响应匹配] device={dev_id} uid={uid.strip()} 收到控制响应，唤醒等待"
+                    )
 
         # 控制回显（respByAcc=false 且非主动事件）：不再直接丢弃（P0-3）。
         # - 携带状态字段（properties/value1-4）→ 并入状态管线，用真实回显更新实体，

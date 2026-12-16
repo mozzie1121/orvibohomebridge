@@ -13,7 +13,7 @@ import math
 from typing import Any
 
 #: 这些 deviceType 的 value1 是 active-low（0=开）。与 protocol._infer_initial_state 保持一致。
-LEGACY_ACTIVE_LOW_TYPES = frozenset({0, 1, 38, 43, 102, 503})
+LEGACY_ACTIVE_LOW_TYPES = frozenset({0, 1, 29, 38, 43, 102, 503})
 
 #: 设备用 -1 / 空值表示槽位未使用。
 UNUSED_SENTINEL = -1

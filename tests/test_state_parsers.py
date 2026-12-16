@@ -98,6 +98,16 @@ class StateParserTests(unittest.TestCase):
             raw, {"properties": {"onoff": {"status": "on"}}, "value1": 1}
         )
 
+    def test_s30_parse_light_active_low_for_all_subtypes(self) -> None:
+        for sub_device_type in (None, 0, -2):
+            for value1, expected in ((0, True), (1, False)):
+                with self.subTest(sub=sub_device_type, value1=value1):
+                    raw = {"deviceType": 29, "value1": value1}
+                    if sub_device_type is not None:
+                        raw["subDeviceType"] = sub_device_type
+                    patch = self.light.parse_light({}, raw)
+                    self.assertIs(patch.values["state"], expected)
+
     def test_dim_color_light_converts_mireds_and_clamps_kelvin(self) -> None:
         patch = self.light.parse_dim_color_light(
             {}, {"value1": "1", "value2": "128", "value3": "400"}

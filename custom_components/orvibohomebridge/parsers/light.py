@@ -31,7 +31,9 @@ def parse_light(
         state = props["onoff_status"] == "on"
     elif raw_status.get("value1") is not None:
         parsed_state = power_state_from_value1(
-            raw_status.get("value1"), None, _subdevice_type(raw_status)
+            raw_status.get("value1"),
+            raw_status.get("deviceType"),
+            _subdevice_type(raw_status),
         )
         state = current_state.get("state", False) if parsed_state is None else parsed_state
     else:

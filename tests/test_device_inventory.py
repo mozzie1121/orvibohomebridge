@@ -100,6 +100,23 @@ class DeviceInventoryTests(unittest.TestCase):
         self.assertIn("dry_battery_level", states["lock"])
         self.assertEqual(states["rack"]["motor_state"], "stop")
 
+    def test_initialize_s30_uses_active_low_and_other_types_unchanged(self) -> None:
+        for device_type, sub_type, expected in (
+            (29, None, True), (29, 0, True), (29, -2, True), (1, None, False),
+        ):
+            with self.subTest(device_type=device_type, sub_type=sub_type):
+                inventory, _, states, _ = self.make_inventory()
+                inventory.initialize([{
+                    "device_id": "dev",
+                    "device_type_raw": device_type,
+                    "sub_device_type": sub_type,
+                    "uid": "dev-uid",
+                    "online": True,
+                    "online_time": time.time(),
+                    "value1": 0,
+                }])
+                self.assertIs(states["dev"]["state"], expected)
+
     def test_merge_cloud_removes_hidden_and_merges_status(self) -> None:
         inventory, devices, states, removed = self.make_inventory()
         devices["old"] = {"device_id": "old"}

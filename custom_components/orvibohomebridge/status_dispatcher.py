@@ -73,6 +73,27 @@ class StatusUpdateDispatcher:
         if incoming_device_id in self._states:
             return incoming_device_id
 
+        if incoming_device_id in ("", "0", None):
+            uid = raw_status.get("uid")
+            if isinstance(uid, str):
+                uid = uid.strip()
+                if uid not in ("", "0"):
+                    uid_matches: set[str] = set()
+                    for stored_id, state in self._states.items():
+                        device = self._devices.get(stored_id, {})
+                        raw_type = device.get("device_type_raw")
+                        if isinstance(raw_type, bool) or raw_type is None:
+                            continue
+                        try:
+                            if int(raw_type) != 29:
+                                continue
+                        except (TypeError, ValueError):
+                            continue
+                        if state.get("uid") == uid or device.get("uid") == uid:
+                            uid_matches.add(stored_id)
+                    if len(uid_matches) == 1:
+                        return next(iter(uid_matches))
+
         candidates: set[str] = set()
         for stored_id, state in self._states.items():
             device = self._devices.get(stored_id, {})
@@ -165,7 +186,9 @@ class StatusUpdateDispatcher:
                 self._apply_generic(candidate, raw_status)
             else:
                 parser_status = raw_status
-                if device_type in (22, 23):
+                if device_type == 29:
+                    parser_status = {**raw_status, "deviceType": 29}
+                elif device_type in (22, 23):
                     parser_status = {**raw_status, "statusType": device_type}
                 self._apply_parser(parser_category, candidate, parser_status)
 

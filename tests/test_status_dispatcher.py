@@ -102,6 +102,35 @@ class StatusDispatcherTests(unittest.TestCase):
             dispatcher.resolve_device_id("unmatched", {"uid": "shared-gateway"})
         )
 
+    def test_s30_placeholder_resolves_unique_uid_only(self) -> None:
+        devices = {
+            "s30": {"device_type_raw": 29, "uid": "s30-uid"},
+            "lamp": {"device_type_raw": 1, "uid": "lamp-uid"},
+        }
+        states = {
+            "s30": {"uid": "s30-uid", "state": False},
+            "lamp": {"uid": "lamp-uid"},
+        }
+        dispatcher, _, _, _ = self.make_dispatcher(devices, states)
+        for incoming in ("0", "", None):
+            with self.subTest(incoming=incoming):
+                self.assertEqual(
+                    dispatcher.resolve_device_id(incoming, {"uid": "s30-uid"}),
+                    "s30",
+                )
+        self.assertIsNone(dispatcher.resolve_device_id("0", {"uid": "lamp-uid"}))
+        shared = {
+            "s30-a": {"device_type_raw": 29, "uid": "shared"},
+            "s30-b": {"device_type_raw": 29, "uid": "shared"},
+        }
+        shared_states = {"s30-a": {"uid": "shared"}, "s30-b": {"uid": "shared"}}
+        dispatcher2, _, _, _ = self.make_dispatcher(shared, shared_states)
+        self.assertIsNone(dispatcher2.resolve_device_id("0", {"uid": "shared"}))
+        dispatcher.dispatch(
+            "0", {"cmd": 42, "uid": "s30-uid", "value1": 0, "deviceId": "0"}
+        )
+        self.assertTrue(states["s30"]["state"])
+
     def test_status_alias_resolves_without_uid(self) -> None:
         devices = {"curtain": {"status_id": "status-curtain"}}
         states = {"curtain": {"uid": "gateway"}}

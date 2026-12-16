@@ -119,6 +119,9 @@ class DeviceInventory:
                     state,
                     {
                         "statusType": device.get("device_type_raw"),
+                        "deviceType": (
+                            29 if device.get("device_type_raw") == 29 else None
+                        ),
                         "properties": device.get("properties", {}),
                         "value1": device.get("value1"),
                         "value2": device.get("value2"),

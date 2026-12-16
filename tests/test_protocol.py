@@ -454,6 +454,19 @@ class ProtocolTests(unittest.TestCase):
         )
         self.assertTrue(protocol.device_to_dict(d6)["state"])
 
+    def test_s30_maps_to_switch_and_is_active_low(self) -> None:
+        for sub_type in ("", "0", "-2"):
+            with self.subTest(sub_type=sub_type):
+                for value1, expected in ((0, True), (1, False)):
+                    device = protocol.OrviboDevice(
+                        uid="s30", name="S30", model="", device_type="29",
+                        sub_device_type=sub_type, room="", parent_uid="",
+                        online=True, value1=value1,
+                    )
+                    data = protocol.device_to_dict(device)
+                    self.assertEqual(data["device_type"], "switch")
+                    self.assertIs(data["state"], expected)
+
 
 if __name__ == "__main__":
     unittest.main()

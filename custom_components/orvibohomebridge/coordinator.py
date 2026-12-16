@@ -667,6 +667,9 @@ class OrviboMeshCoordinator(DataUpdateCoordinator[Dict[str, Any]]):
             on_status_update=self.status_dispatcher.dispatch,
             on_session_id_obtained=on_session_id_obtained,
             on_reconnected=self._on_ssl_reconnected,
+            is_s30_device=lambda device_id: (
+                (self.devices.get(device_id) or {}).get("device_type_raw") == 29
+            ),
         )
         self.lock_media.configure(
             self.ssl_client,

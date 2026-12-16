@@ -53,6 +53,10 @@ class FakeTransport:
     def __init__(self):
         self.connected = True
         self.closed = False
+        self.writer = object()
+
+    async def write(self, data):
+        return None
 
     async def close(self):
         self.closed = True
@@ -148,6 +152,26 @@ class HeartbeatDetectionTests(unittest.IsolatedAsyncioTestCase):
             loop_task.cancel()
             resolver_task.cancel()
 
+
+    async def test_s30_control_uid_placeholder_matching(self) -> None:
+        client = self.make_client(FakeTransport())
+        client.session_key = b"0123456789abcdef"
+        client.session_id = "0" * 32
+        client._is_s30_device = lambda device_id: device_id == "s30-device"
+        await client._send_packet(
+            {"cmd": self.mod.CMD_CONTROL, "deviceId": "s30-device", "uid": "s30-uid"},
+            client.session_key,
+        )
+        s30_future = client._pending_requests.get("control:s30-device")
+        await client._handle_state_update({"deviceId": "0", "uid": "s30-uid", "cmd": 42})
+        self.assertTrue(s30_future.done())
+        await client._send_packet(
+            {"cmd": self.mod.CMD_CONTROL, "deviceId": "other-device", "uid": "s30-uid"},
+            client.session_key,
+        )
+        other_future = client._pending_requests.get("control:other-device")
+        await client._handle_state_update({"deviceId": "0", "uid": "s30-uid", "cmd": 42})
+        self.assertFalse(other_future.done())
 
     async def test_reconnect_after_first_login_triggers_resync(self) -> None:
         """Round 5: 首次登录不触发重同步；之后每次登录成功触发 on_reconnected。"""

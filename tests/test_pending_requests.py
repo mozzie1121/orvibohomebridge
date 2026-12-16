@@ -78,6 +78,36 @@ class PendingRequestsTests(unittest.IsolatedAsyncioTestCase):
             {"deviceId": "device-1"},
         )
 
+    async def test_resolve_control_by_uid_unique_and_ambiguous(self) -> None:
+        pending = self.module.PendingRequests()
+        first = pending.register("control:a", uid="uid-a")
+        second = pending.register("control:b", uid="uid-b")
+        self.assertTrue(pending.resolve_control_by_uid("uid-b", {"id": "b"}))
+        self.assertFalse(first.done())
+        self.assertTrue(second.done())
+        third = pending.register("control:c", uid="same")
+        fourth = pending.register("control:d", uid="same")
+        self.assertFalse(pending.resolve_control_by_uid("same", {}))
+        self.assertFalse(third.done() or fourth.done())
+
+    async def test_uid_metadata_cleaned_up(self) -> None:
+        pending = self.module.PendingRequests()
+        first = pending.register("control:r", uid="old")
+        second = pending.register("control:r", replace=True, uid="new")
+        self.assertIsNone(await first)
+        self.assertFalse(pending.resolve_control_by_uid("old", {}))
+        pending.cancel("control:r", second)
+        self.assertFalse(pending.resolve_control_by_uid("new", {}))
+        future = pending.register("control:t", uid="timeout")
+        self.assertIsNone(await pending.wait("control:t", future, timeout=0.001))
+        self.assertFalse(pending.resolve_control_by_uid("timeout", {}))
+        pending.register("control:c", uid="cancel")
+        pending.cancel("control:c")
+        self.assertFalse(pending.resolve_control_by_uid("cancel", {}))
+        pending.register("control:all", uid="all")
+        pending.cancel_all()
+        self.assertFalse(pending.resolve_control_by_uid("all", {}))
+
 
 if __name__ == "__main__":
     unittest.main()
