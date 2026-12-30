@@ -607,6 +607,13 @@ class HttpsClient:
                 dev["properties"] = _deep_merge_dict(device_properties, status_properties)
             elif isinstance(status_properties, dict):
                 dev["properties"] = dict(status_properties)
+            # MixSwitch 空闲通道 (deviceType=500) 等设备没有可靠的 value1 语义，
+            # 合并云端 properties 后应优先用 onoff.status 覆盖 state，避免轮询把 on 刷成 off。
+            from .protocol import _state_from_onoff_properties
+
+            onoff_state = _state_from_onoff_properties(dev.get("properties"))
+            if onoff_state is not None:
+                dev["state"] = onoff_state
             result.append(dev)
         
         # 跳过父开关设备（type=135/136，properties 为空）
