@@ -816,8 +816,29 @@ def _infer_ha_device_type(device: OrviboDevice) -> str:
     return "unknown"
 
 
+def _state_from_onoff_properties(properties: Any) -> bool | None:
+    """从 properties.onoff.status 读取开关状态；无法判断时返回 None。"""
+    if not isinstance(properties, dict):
+        return None
+    onoff = properties.get("onoff")
+    if isinstance(onoff, dict):
+        status = onoff.get("status")
+        if status in ("on", "off"):
+            return status == "on"
+        if isinstance(status, bool):
+            return status
+    elif isinstance(onoff, str) and onoff in ("on", "off"):
+        return onoff == "on"
+    elif isinstance(onoff, bool):
+        return onoff
+    return None
+
+
 def _infer_initial_state(device: OrviboDevice) -> bool:
-    """根据 device_type 和 value1 推断初始开关状态。"""
+    """根据 device_type、properties.onoff 和 value1 推断初始开关状态。"""
+    props_state = _state_from_onoff_properties(getattr(device, "properties", None))
+    if props_state is not None:
+        return props_state
     dt = _safe_int(device.device_type)
     v1 = device.value1
     if v1 is None:
